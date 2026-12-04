@@ -54,8 +54,7 @@ impl CircuitProfile {
                 Operation::Gate(gate) => {
                     profile.gate_count += 1;
                     profile.max_gate_arity = profile.max_gate_arity.max(gate.gate.arity());
-                    profile.max_control_count =
-                        profile.max_control_count.max(gate.controls.len());
+                    profile.max_control_count = profile.max_control_count.max(gate.controls.len());
                     profile.has_negative_controls |=
                         gate.controls.iter().any(|control| !control.value);
                     profile.is_clifford &= gate.is_clifford();
@@ -254,9 +253,7 @@ impl Planner {
 fn rejection_for(backend: BackendKind, error: SimulationError) -> CandidateRejection {
     let code = match &error {
         SimulationError::InvalidCircuit(_) => RejectionCode::InvalidCircuit,
-        SimulationError::UnsupportedRequiredFeature(_) => {
-            RejectionCode::UnsupportedRequiredFeature
-        }
+        SimulationError::UnsupportedRequiredFeature(_) => RejectionCode::UnsupportedRequiredFeature,
         SimulationError::UnsupportedGate { .. }
         | SimulationError::BackendUnsupportedGate { .. } => RejectionCode::UnsupportedGate,
         SimulationError::BackendGateArityExceeded { .. } => RejectionCode::UnsupportedGateArity,
@@ -271,13 +268,9 @@ fn rejection_for(backend: BackendKind, error: SimulationError) -> CandidateRejec
         SimulationError::BackendNegativeControlsUnsupported(_) => {
             RejectionCode::UnsupportedNegativeControls
         }
-        SimulationError::BackendMeasurementUnsupported(_) => {
-            RejectionCode::UnsupportedMeasurement
-        }
+        SimulationError::BackendMeasurementUnsupported(_) => RejectionCode::UnsupportedMeasurement,
         SimulationError::BackendResetUnsupported(_) => RejectionCode::UnsupportedReset,
-        SimulationError::UnsupportedExecutionMode { .. } => {
-            RejectionCode::UnsupportedExecutionMode
-        }
+        SimulationError::UnsupportedExecutionMode { .. } => RejectionCode::UnsupportedExecutionMode,
         SimulationError::UnsupportedOperationForMode { .. } => {
             RejectionCode::UnsupportedOperationForMode
         }
@@ -423,7 +416,10 @@ mod tests {
             .unwrap();
 
         assert_eq!(plan.backend, BackendKind::Stabilizer);
-        assert_eq!(plan.reason, SelectionReason::StabilizerPreferredForTrajectory);
+        assert_eq!(
+            plan.reason,
+            SelectionReason::StabilizerPreferredForTrajectory
+        );
         assert_eq!(plan.request, request);
         assert!(plan.rejected_candidates.is_empty());
     }
