@@ -51,7 +51,7 @@ automatic candidates.
 - QCI: canonical circuit model and validation.
 - QSim: backend identities, execution modes, capability declarations, and request preflight.
 
-QSim must not depend on QPlanner. QPlanner returns a plan; the caller dispatches that plan through QSim.
+QSim must not depend on QPlanner. QPlanner does not own backend implementations. Pass a caller-owned `BackendRegistry` to `plan_with_registry` when using external backends, then dispatch the resulting stable backend ID through that same registry. The initial automatic policy deliberately considers only built-in CPU backends; external backends require explicit selection until a deterministic ranking policy is specified.
 
 ## Initial scope
 
