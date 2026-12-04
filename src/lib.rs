@@ -1,7 +1,6 @@
 use quantulate_x_qci::{Circuit, Gate, Operation, ValidationError};
 use quantulate_x_qsim::{
-    BackendId, BackendKind, BackendRegistry, ExecutionMode, ExecutionRequest,
-    SimulationError,
+    BackendId, BackendKind, BackendRegistry, ExecutionMode, ExecutionRequest, SimulationError,
 };
 use thiserror::Error;
 
