@@ -118,6 +118,7 @@ pub enum RejectionCode {
     UnsupportedReset,
     UnsupportedExecutionMode,
     UnsupportedOperationForMode,
+    UnknownBackend,
     BackendInternalError,
 }
 
@@ -131,7 +132,7 @@ pub struct CandidateRejection {
 /// A plan preserves the caller's exact request. It does not execute it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutionPlan {
-    pub backend: BackendKind,
+    pub backend: BackendId,
     pub request: ExecutionRequest,
     pub profile: CircuitProfile,
     pub selection: SelectionKind,
@@ -155,7 +156,7 @@ pub enum PlanningError {
     },
 }
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Planner {
     registry: BackendRegistry,
 }
@@ -273,6 +274,7 @@ impl Planner {
 fn rejection_for(backend: BackendId, error: SimulationError) -> CandidateRejection {
     let code = match &error {
         SimulationError::InvalidCircuit(_) => RejectionCode::InvalidCircuit,
+        SimulationError::UnknownBackend => RejectionCode::UnknownBackend,
         SimulationError::UnsupportedRequiredFeature(_) => RejectionCode::UnsupportedRequiredFeature,
         SimulationError::UnsupportedGate { .. }
         | SimulationError::BackendUnsupportedGate { .. } => RejectionCode::UnsupportedGate,
@@ -404,6 +406,51 @@ mod tests {
     }
 
     #[test]
+    fn external_backend_can_be_registered_and_selected_explicitly() {
+        let mut planner = Planner::new();
+        let external_id = BackendId::new("vendor.reference").unwrap();
+        planner
+            .register_backend(external_id.clone(), quantulate_x_qsim::StateVectorBackend)
+            .unwrap();
+
+        assert!(planner.backend_ids().contains(&external_id));
+        let request = ExecutionRequest::new(ExecutionMode::Trajectory, 23);
+        let plan = planner
+            .plan(
+                &circuit(1),
+                request,
+                BackendSelection::Explicit(external_id.clone()),
+            )
+            .unwrap();
+
+        assert_eq!(plan.backend, external_id);
+        assert_eq!(plan.request, request);
+        assert_eq!(plan.selection, SelectionKind::Explicit);
+    }
+
+    #[test]
+    fn automatic_selection_does_not_use_external_registration_order() {
+        let mut planner = Planner::new();
+        planner
+            .register_backend(
+                BackendId::new("vendor.reference").unwrap(),
+                quantulate_x_qsim::StateVectorBackend,
+            )
+            .unwrap();
+        let plan = planner
+            .plan(
+                &circuit(1),
+                ExecutionRequest::new(ExecutionMode::Trajectory, 23),
+                BackendSelection::Auto,
+            )
+            .unwrap();
+        assert_eq!(
+            plan.backend,
+            BackendId::from(BackendKind::Stabilizer)
+        );
+    }
+
+    #[test]
     fn explicit_selection_never_falls_back() {
         let mut non_clifford = circuit(1);
         push_gate(&mut non_clifford, Gate::T, vec![0]);
@@ -418,7 +465,8 @@ mod tests {
         assert!(matches!(
             error,
             PlanningError::ExplicitBackendIncompatible {
-                backend: BackendId::from(BackendKind::Stabilizer),
+                backend,
+
                 code: RejectionCode::UnsupportedGate,
                 ..
             }
@@ -458,7 +506,10 @@ mod tests {
 
         assert_eq!(plan.backend, BackendId::from(BackendKind::StateVector));
         assert_eq!(plan.reason, SelectionReason::StateVectorTrajectoryFallback);
-        assert_eq!(plan.rejected_candidates[0].backend, BackendKind::Stabilizer);
+        assert_eq!(
+            plan.rejected_candidates[0].backend,
+            BackendId::from(BackendKind::Stabilizer)
+        );
         assert_eq!(
             plan.rejected_candidates[0].code,
             RejectionCode::UnsupportedGate
@@ -478,7 +529,7 @@ mod tests {
         let plan = Planner::new()
             .plan(&input, request, BackendSelection::Auto)
             .unwrap();
-        assert_eq!(plan.backend, BackendKind::Stabilizer);
+        assert_eq!(plan.backend, BackendId::from(BackendKind::Stabilizer));
         assert_eq!(plan.request, request);
     }
 
@@ -492,7 +543,7 @@ mod tests {
                 BackendSelection::Auto,
             )
             .unwrap();
-        assert_eq!(plan.backend, BackendKind::StateVector);
+        assert_eq!(plan.backend, BackendId::from(BackendKind::StateVector));
         assert_eq!(plan.reason, SelectionReason::StateVectorMode);
     }
 
