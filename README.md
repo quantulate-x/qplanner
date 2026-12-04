@@ -8,7 +8,7 @@ It analyzes a QCI circuit, evaluates QSim backend capabilities against the calle
 
 - Build a reusable, read-only circuit profile from validated QCI.
 - Support explicit backend selection and deterministic automatic selection as separate policies.
-- Filter candidates using QSim's side-effect-free request compatibility contract.
+- Filter candidates using QSim's side-effect-free request compatibility API (a required QSim prerequisite that is not implemented yet).
 - Preserve the caller's execution request without changing mode, shot count, output shape, seed, or exactness.
 - Explain the selected backend and rejected candidates with stable reason codes.
 
