@@ -466,10 +466,10 @@ mod tests {
             error,
             PlanningError::ExplicitBackendIncompatible {
                 backend,
-
-                code: RejectionCode::UnsupportedGate,
+                code,
                 ..
-            }
+            } if backend == BackendId::from(BackendKind::Stabilizer)
+                && code == RejectionCode::UnsupportedGate
         ));
     }
 
