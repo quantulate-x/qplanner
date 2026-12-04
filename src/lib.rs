@@ -1,6 +1,7 @@
 use quantulate_x_qci::{Circuit, Gate, Operation, ValidationError};
 use quantulate_x_qsim::{
-    BackendKind, BackendRegistry, ExecutionMode, ExecutionRequest, SimulationError,
+    BackendId, BackendKind, BackendRegistry, BackendRegistryError, ExecutionMode,
+    ExecutionRequest, SimulationError,
 };
 use thiserror::Error;
 
@@ -85,7 +86,7 @@ impl CircuitProfile {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BackendSelection {
     Auto,
-    Explicit(BackendKind),
+    Explicit(BackendId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,7 +123,7 @@ pub enum RejectionCode {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CandidateRejection {
-    pub backend: BackendKind,
+    pub backend: BackendId,
     pub code: RejectionCode,
     pub detail: String,
 }
@@ -144,7 +145,7 @@ pub enum PlanningError {
     InvalidCircuit(#[from] ValidationError),
     #[error("explicit backend {backend:?} is incompatible ({code:?}): {detail}")]
     ExplicitBackendIncompatible {
-        backend: BackendKind,
+        backend: BackendId,
         code: RejectionCode,
         detail: String,
     },
@@ -160,10 +161,27 @@ pub struct Planner {
 }
 
 impl Planner {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             registry: BackendRegistry::new(),
         }
+    }
+
+    /// Registers an external QSim backend for explicit planning and dispatch.
+    pub fn register_backend<B>(
+        &mut self,
+        id: BackendId,
+        backend: B,
+    ) -> Result<(), BackendRegistryError>
+    where
+        B: quantulate_x_qsim::ExecutionBackend + 'static,
+    {
+        self.registry.register(id, backend)
+    }
+
+    /// Lists all built-in and externally registered backend IDs.
+    pub fn backend_ids(&self) -> Vec<BackendId> {
+        self.registry.ids()
     }
 
     /// Produces a deterministic plan using explicit or automatic selection.
@@ -179,9 +197,9 @@ impl Planner {
         match selection {
             BackendSelection::Explicit(backend) => {
                 self.registry
-                    .validate_request(backend, circuit, request)
+                    .validate_request_by_id(&backend, circuit, request)
                     .map_err(|error| {
-                        let rejection = rejection_for(backend, error);
+                        let rejection = rejection_for(backend.clone(), error);
                         PlanningError::ExplicitBackendIncompatible {
                             backend,
                             code: rejection.code,
@@ -208,28 +226,30 @@ impl Planner {
         request: ExecutionRequest,
         profile: CircuitProfile,
     ) -> Result<ExecutionPlan, PlanningError> {
-        let candidates: &[(BackendKind, SelectionReason)] = match request.mode {
-            ExecutionMode::StateVector => {
-                &[(BackendKind::StateVector, SelectionReason::StateVectorMode)]
-            }
-            ExecutionMode::Trajectory => &[
+        let candidates: Vec<(BackendId, SelectionReason)> = match request.mode {
+            ExecutionMode::StateVector => vec![(
+                BackendId::from(BackendKind::StateVector),
+                SelectionReason::StateVectorMode,
+            )],
+            ExecutionMode::Trajectory => vec![
                 (
-                    BackendKind::Stabilizer,
+                    BackendId::from(BackendKind::Stabilizer),
                     SelectionReason::StabilizerPreferredForTrajectory,
                 ),
                 (
-                    BackendKind::StateVector,
+                    BackendId::from(BackendKind::StateVector),
                     SelectionReason::StateVectorTrajectoryFallback,
                 ),
             ],
-            ExecutionMode::Shots { .. } => {
-                &[(BackendKind::Stabilizer, SelectionReason::StabilizerShots)]
-            }
+            ExecutionMode::Shots { .. } => vec![(
+                BackendId::from(BackendKind::Stabilizer),
+                SelectionReason::StabilizerShots,
+            )],
         };
 
         let mut rejected_candidates = Vec::new();
-        for &(backend, reason) in candidates {
-            match self.registry.validate_request(backend, circuit, request) {
+        for (backend, reason) in candidates {
+            match self.registry.validate_request_by_id(&backend, circuit, request) {
                 Ok(()) => {
                     return Ok(ExecutionPlan {
                         backend,
@@ -250,7 +270,7 @@ impl Planner {
     }
 }
 
-fn rejection_for(backend: BackendKind, error: SimulationError) -> CandidateRejection {
+fn rejection_for(backend: BackendId, error: SimulationError) -> CandidateRejection {
     let code = match &error {
         SimulationError::InvalidCircuit(_) => RejectionCode::InvalidCircuit,
         SimulationError::UnsupportedRequiredFeature(_) => RejectionCode::UnsupportedRequiredFeature,
@@ -391,14 +411,14 @@ mod tests {
             .plan(
                 &non_clifford,
                 ExecutionRequest::new(ExecutionMode::Trajectory, 2),
-                BackendSelection::Explicit(BackendKind::Stabilizer),
+                BackendSelection::Explicit(BackendId::from(BackendKind::Stabilizer)),
             )
             .unwrap_err();
 
         assert!(matches!(
             error,
             PlanningError::ExplicitBackendIncompatible {
-                backend: BackendKind::Stabilizer,
+                backend: BackendId::from(BackendKind::Stabilizer),
                 code: RejectionCode::UnsupportedGate,
                 ..
             }
@@ -415,7 +435,7 @@ mod tests {
             .plan(&input, request, BackendSelection::Auto)
             .unwrap();
 
-        assert_eq!(plan.backend, BackendKind::Stabilizer);
+        assert_eq!(plan.backend, BackendId::from(BackendKind::Stabilizer));
         assert_eq!(
             plan.reason,
             SelectionReason::StabilizerPreferredForTrajectory
@@ -436,7 +456,7 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(plan.backend, BackendKind::StateVector);
+        assert_eq!(plan.backend, BackendId::from(BackendKind::StateVector));
         assert_eq!(plan.reason, SelectionReason::StateVectorTrajectoryFallback);
         assert_eq!(plan.rejected_candidates[0].backend, BackendKind::Stabilizer);
         assert_eq!(
