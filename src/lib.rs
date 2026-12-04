@@ -156,48 +156,39 @@ pub enum PlanningError {
     },
 }
 
-#[derive(Default)]
-pub struct Planner {
-    registry: BackendRegistry,
-}
+#[derive(Debug, Default)]
+pub struct Planner;
 
 impl Planner {
-    pub fn new() -> Self {
-        Self {
-            registry: BackendRegistry::new(),
-        }
+    pub const fn new() -> Self {
+        Self
     }
 
-    /// Registers an external QSim backend for explicit planning and dispatch.
-    pub fn register_backend<B>(
-        &mut self,
-        id: BackendId,
-        backend: B,
-    ) -> Result<(), BackendRegistryError>
-    where
-        B: quantulate_x_qsim::ExecutionBackend + 'static,
-    {
-        self.registry.register(id, backend)
-    }
-
-    /// Lists all built-in and externally registered backend IDs.
-    pub fn backend_ids(&self) -> Vec<BackendId> {
-        self.registry.ids()
-    }
-
-    /// Produces a deterministic plan using explicit or automatic selection.
-    /// No backend is executed and no simulator state is allocated.
+    /// Plans against the built-in QSim backends.
     pub fn plan(
         &self,
         circuit: &Circuit,
         request: ExecutionRequest,
         selection: BackendSelection,
     ) -> Result<ExecutionPlan, PlanningError> {
+        let registry = BackendRegistry::new();
+        self.plan_with_registry(circuit, request, selection, &registry)
+    }
+
+    /// Plans against a caller-owned registry, which may include external
+    /// backends. The caller retains ownership and performs execution.
+    pub fn plan_with_registry(
+        &self,
+        circuit: &Circuit,
+        request: ExecutionRequest,
+        selection: BackendSelection,
+        registry: &BackendRegistry,
+    ) -> Result<ExecutionPlan, PlanningError> {
         let profile = CircuitProfile::analyze(circuit)?;
 
         match selection {
             BackendSelection::Explicit(backend) => {
-                self.registry
+                registry
                     .validate_request_by_id(&backend, circuit, request)
                     .map_err(|error| {
                         let rejection = rejection_for(backend.clone(), error);
@@ -217,7 +208,9 @@ impl Planner {
                     rejected_candidates: Vec::new(),
                 })
             }
-            BackendSelection::Auto => self.plan_automatic(circuit, request, profile),
+            BackendSelection::Auto => {
+                self.plan_automatic(circuit, request, profile, registry)
+            },
         }
     }
 
@@ -226,6 +219,7 @@ impl Planner {
         circuit: &Circuit,
         request: ExecutionRequest,
         profile: CircuitProfile,
+        registry: &BackendRegistry,
     ) -> Result<ExecutionPlan, PlanningError> {
         let candidates: Vec<(BackendId, SelectionReason)> = match request.mode {
             ExecutionMode::StateVector => vec![(
@@ -250,9 +244,7 @@ impl Planner {
 
         let mut rejected_candidates = Vec::new();
         for (backend, reason) in candidates {
-            match self
-                .registry
-                .validate_request_by_id(&backend, circuit, request)
+            match registry.validate_request_by_id(&backend, circuit, request)
             {
                 Ok(()) => {
                     return Ok(ExecutionPlan {
@@ -410,19 +402,21 @@ mod tests {
 
     #[test]
     fn external_backend_can_be_registered_and_selected_explicitly() {
-        let mut planner = Planner::new();
+        let planner = Planner::new();
+        let mut registry = BackendRegistry::new();
         let external_id = BackendId::new("vendor.reference").unwrap();
-        planner
-            .register_backend(external_id.clone(), quantulate_x_qsim::StateVectorBackend)
+        registry
+            .register(external_id.clone(), quantulate_x_qsim::StateVectorBackend)
             .unwrap();
 
-        assert!(planner.backend_ids().contains(&external_id));
+        assert!(registry.ids().contains(&external_id));
         let request = ExecutionRequest::new(ExecutionMode::Trajectory, 23);
         let plan = planner
-            .plan(
+            .plan_with_registry(
                 &circuit(1),
                 request,
                 BackendSelection::Explicit(external_id.clone()),
+                &registry,
             )
             .unwrap();
 
@@ -433,18 +427,20 @@ mod tests {
 
     #[test]
     fn automatic_selection_does_not_use_external_registration_order() {
-        let mut planner = Planner::new();
-        planner
-            .register_backend(
+        let planner = Planner::new();
+        let mut registry = BackendRegistry::new();
+        registry
+            .register(
                 BackendId::new("vendor.reference").unwrap(),
                 quantulate_x_qsim::StateVectorBackend,
             )
             .unwrap();
         let plan = planner
-            .plan(
+            .plan_with_registry(
                 &circuit(1),
                 ExecutionRequest::new(ExecutionMode::Trajectory, 23),
                 BackendSelection::Auto,
+                &registry,
             )
             .unwrap();
         assert_eq!(plan.backend, BackendId::from(BackendKind::Stabilizer));
