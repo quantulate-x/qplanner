@@ -1,6 +1,6 @@
 use quantulate_x_qci::{Circuit, Gate, Operation, ValidationError};
 use quantulate_x_qsim::{
-    BackendId, BackendKind, BackendRegistry, BackendRegistryError, ExecutionMode, ExecutionRequest,
+    BackendId, BackendKind, BackendRegistry, ExecutionMode, ExecutionRequest,
     SimulationError,
 };
 use thiserror::Error;
@@ -208,9 +208,7 @@ impl Planner {
                     rejected_candidates: Vec::new(),
                 })
             }
-            BackendSelection::Auto => {
-                self.plan_automatic(circuit, request, profile, registry)
-            },
+            BackendSelection::Auto => self.plan_automatic(circuit, request, profile, registry),
         }
     }
 
@@ -244,8 +242,7 @@ impl Planner {
 
         let mut rejected_candidates = Vec::new();
         for (backend, reason) in candidates {
-            match registry.validate_request_by_id(&backend, circuit, request)
-            {
+            match registry.validate_request_by_id(&backend, circuit, request) {
                 Ok(()) => {
                     return Ok(ExecutionPlan {
                         backend,
