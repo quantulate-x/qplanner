@@ -1,0 +1,10 @@
+[package]
+name = "quantulate-x-qplanner"
+version = "0.1.0"
+edition = "2021"
+description = "Deterministic execution planning for Quantulate-X"
+
+[dependencies]
+quantulate-x-qci = { git = "https://github.com/quantulate-x/qci", rev = "b2e271783bd74fdbdab45001892e1e78ffbc14de", default-features = false }
+quantulate-x-qsim = { git = "https://github.com/quantulate-x/qsim", rev = "d70674f7f3c6b617325bb7336743ba7afc54935a" }
+thiserror = "2"
