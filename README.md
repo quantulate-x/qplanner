@@ -8,7 +8,8 @@ It analyzes a QCI circuit, evaluates QSim backend capabilities against the calle
 
 - Build a reusable, read-only circuit profile from validated QCI.
 - Support explicit backend selection and deterministic automatic selection as separate policies.
-- Filter candidates using QSim's side-effect-free `ExecutionBackend::validate_request` and `BackendRegistry::validate_request` APIs.
+- Filter candidates using QSim's side-effect-free request preflight API.
+- Register external backends for explicit planning using stable namespaced `BackendId` values.
 - Preserve the caller's execution request without changing mode, shot count, output shape, seed, or exactness.
 - Explain the selected backend and rejected candidates with stable reason codes.
 
@@ -21,7 +22,6 @@ QPlanner does not own circuit semantics, execution, gate implementations, optimi
 ```rust
 use quantulate_x_qci::Circuit;
 use quantulate_x_qplanner::{BackendSelection, Planner};
-use quantulate_x_qsim::BackendId;
 use quantulate_x_qsim::{BackendRegistry, ExecutionMode, ExecutionRequest};
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -40,8 +40,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 The initial automatic policy prefers Stabilizer for compatible trajectories,
 falls back to StateVector for unsupported stabilizer circuits, uses
 StateVector for dense state-vector requests, and uses Stabilizer for shots.
-Explicit selection never falls back. Every plan preserves the original
-execution request and records rejected automatic candidates.
+Explicit selection never falls back. External backends can be registered and
+selected explicitly; automatic selection currently considers only the two
+built-in CPU backends and does not infer preference from registration order.
+Every plan preserves the original execution request and records rejected
+automatic candidates.
 
 ## Dependencies
 
