@@ -6,5 +6,5 @@ description = "Deterministic execution planning for Quantulate-X"
 
 [dependencies]
 quantulate-x-qci = { git = "https://github.com/quantulate-x/qci", rev = "b2e271783bd74fdbdab45001892e1e78ffbc14de", default-features = false }
-quantulate-x-qsim = { git = "https://github.com/quantulate-x/qsim", rev = "85238a361f29e1433550a04f22b969c9e1db7d5a" }
+quantulate-x-qsim = { git = "https://github.com/quantulate-x/qsim", rev = "251b7bd139fe17531d204d025a7e97f5358f8c30" }
 thiserror = "2"
