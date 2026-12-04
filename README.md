@@ -29,4 +29,4 @@ The first planner is deterministic and capability-based. It does not predict run
 
 See the [QPlanner specification](https://github.com/quantulate-x/docs/blob/main/specifications/qplanner.md) for the normative contract.
 
-**Implementation status:** Design and repository boundary established; planner implementation has not started.
+**Implementation status:** Initial Rust planner is implemented with QCI circuit profiling, explicit backend selection, deterministic built-in automatic selection, request-level preflight, and rejection explanations. CI is configured; verify the latest workflow result before treating the implementation as complete.
