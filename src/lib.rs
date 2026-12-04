@@ -266,6 +266,7 @@ fn rejection_for(backend: BackendId, error: SimulationError) -> CandidateRejecti
     let code = match &error {
         SimulationError::InvalidCircuit(_) => RejectionCode::InvalidCircuit,
         SimulationError::UnknownBackend => RejectionCode::UnknownBackend,
+        SimulationError::BackendExecutionFailed { .. } => RejectionCode::BackendInternalError,
         SimulationError::UnsupportedRequiredFeature(_) => RejectionCode::UnsupportedRequiredFeature,
         SimulationError::UnsupportedGate { .. }
         | SimulationError::BackendUnsupportedGate { .. } => RejectionCode::UnsupportedGate,
