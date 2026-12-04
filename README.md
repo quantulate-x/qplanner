@@ -16,6 +16,32 @@ It analyzes a QCI circuit, evaluates QSim backend capabilities against the calle
 
 QPlanner does not own circuit semantics, execution, gate implementations, optimization, shrinking, proof checking, GPU kernels, job scheduling, CLI interaction, report formatting, or benchmark harnesses.
 
+## Example
+
+```rust
+use quantulate_x_qci::Circuit;
+use quantulate_x_qplanner::{BackendSelection, Planner};
+use quantulate_x_qsim::{BackendRegistry, ExecutionMode, ExecutionRequest};
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let circuit = Circuit::new(4);
+    let request = ExecutionRequest::new(ExecutionMode::Trajectory, 42);
+
+    let plan = Planner::new().plan(&circuit, request, BackendSelection::Auto)?;
+
+    // Planning and execution are separate operations.
+    let registry = BackendRegistry::new();
+    let _output = registry.execute(plan.backend, &circuit, plan.request)?;
+    Ok(())
+}
+```
+
+The initial automatic policy prefers Stabilizer for compatible trajectories,
+falls back to StateVector for unsupported stabilizer circuits, uses
+StateVector for dense state-vector requests, and uses Stabilizer for shots.
+Explicit selection never falls back. Every plan preserves the original
+execution request and records rejected automatic candidates.
+
 ## Dependencies
 
 - QCI: canonical circuit model and validation.
