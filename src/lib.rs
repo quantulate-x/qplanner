@@ -82,7 +82,7 @@ impl CircuitProfile {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BackendSelection {
     Auto,
     Explicit(BackendId),
@@ -192,7 +192,7 @@ impl Planner {
                     .map_err(|error| {
                         let rejection = rejection_for(backend.clone(), error);
                         PlanningError::ExplicitBackendIncompatible {
-                            backend,
+                            backend: backend.clone(),
                             code: rejection.code,
                             detail: rejection.detail,
                         }
