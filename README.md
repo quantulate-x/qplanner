@@ -21,6 +21,7 @@ QPlanner does not own circuit semantics, execution, gate implementations, optimi
 ```rust
 use quantulate_x_qci::Circuit;
 use quantulate_x_qplanner::{BackendSelection, Planner};
+use quantulate_x_qsim::BackendId;
 use quantulate_x_qsim::{BackendRegistry, ExecutionMode, ExecutionRequest};
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -31,7 +32,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     // Planning and execution are separate operations.
     let registry = BackendRegistry::new();
-    let _output = registry.execute(plan.backend, &circuit, plan.request)?;
+    let _output = registry.execute_by_id(&plan.backend, &circuit, plan.request)?;
     Ok(())
 }
 ```
